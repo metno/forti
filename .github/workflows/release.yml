@@ -5,6 +5,12 @@ on:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
       - 'v[0-9]+.[0-9]+.[0-9]+-*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Image tag for a test build (default: test-<short sha>). Do not use release-style tags like v1.2.3.'
+        required: false
+        type: string
 
 jobs:
   release:
@@ -30,9 +36,11 @@ jobs:
             fortiregistry.azurecr.io/${{ matrix.service }}
             ghcr.io/${{ github.repository }}/${{ matrix.service }}
           tags: |
-            type=semver,pattern=v{{major}}
-            type=semver,pattern=v{{major}}.{{minor}}
-            type=semver,pattern=v{{major}}.{{minor}}.{{patch}}
+            type=semver,pattern=v{{major}},enable=${{ github.event_name == 'push' }}
+            type=semver,pattern=v{{major}}.{{minor}},enable=${{ github.event_name == 'push' }}
+            type=semver,pattern=v{{major}}.{{minor}}.{{patch}},enable=${{ github.event_name == 'push' }}
+            type=raw,value=${{ inputs.tag }},enable=${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' }}
+            type=sha,prefix=test-,enable=${{ github.event_name == 'workflow_dispatch' && inputs.tag == '' }}
 
       - name: Login to ACR
         uses: docker/login-action@v4
