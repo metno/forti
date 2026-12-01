@@ -12,6 +12,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/health/grpc_health_v1"
+	"google.golang.org/grpc/keepalive"
+	"google.golang.org/grpc/resolver/dns"
 
 	"github.com/metno/forti/correctedforecaster/internal/correction"
 	"github.com/metno/forti/correctedforecaster/internal/health"
@@ -33,6 +35,10 @@ func Run(upstream string, port int, topographyFiles []string) error {
 
 	s := grpc.NewServer(
 		grpc.UnaryInterceptor(grpc_prometheus.UnaryServerInterceptor),
+		grpc.KeepaliveParams(keepalive.ServerParameters{
+			MaxConnectionAge:      time.Minute,
+			MaxConnectionAgeGrace: 20 * time.Second,
+		}),
 	)
 	internalprotocol.RegisterForecasterServer(s, server)
 	grpc_health_v1.RegisterHealthServer(s, health.NewServer(server.client))
@@ -53,13 +59,15 @@ type Server struct {
 }
 
 func New(upstream string, topographyFiles []string) (*Server, error) {
-	conn, err := grpc.Dial(upstream,
+
+	conn, err := grpc.NewClient(
+		upstream,
+		grpc.WithDefaultServiceConfig(`{"loadBalancingConfig":[{"round_robin":{}}]}`),
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithBlock(),
 		grpc.WithUnaryInterceptor(grpc_prometheus.UnaryClientInterceptor),
 	)
 	if err != nil {
-		return nil, fmt.Errorf("could not to upstream: %w", err)
+		return nil, fmt.Errorf("could not initialize grpc connection: %w", err)
 	}
 
 	client := internalprotocol.NewForecasterClient(conn)
@@ -182,4 +190,8 @@ func (s *Server) correctWithRadarStatus(request *internalprotocol.GetForecastReq
 		}
 	}
 	return nil
+}
+
+func init() {
+	dns.SetMinResolutionInterval(5 * time.Second)
 }
