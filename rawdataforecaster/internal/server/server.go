@@ -28,7 +28,7 @@ func Run(conf *config.Configuration, port int) error {
 	}
 
 	listenAddress := fmt.Sprintf(":%d", port)
-	lis, err := net.Listen("tcp", fmt.Sprintf(":%d", listenAddress))
+	lis, err := net.Listen("tcp", listenAddress)
 	if err != nil {
 		return err
 	}
