@@ -1,0 +1,71 @@
+name: Benchmarker
+
+# Builds the synthetic traffic generator (tools/benchmarker) and publishes it as
+# a container image, so it can be run from an ad hoc Kubernetes pod or anywhere
+# else that can pull the image. Run manually from the Actions tab.
+#
+# Images are published to:
+#   - fortiregistry.azurecr.io/benchmarker
+#   - ghcr.io/<owner>/<repo>/benchmarker
+#
+# Tag: the given tag (default: latest).
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Image tag'
+        required: false
+        type: string
+        default: latest
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  benchmarker:
+    name: Build and push benchmarker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Docker metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: |
+            fortiregistry.azurecr.io/benchmarker
+            ghcr.io/${{ github.repository }}/benchmarker
+          tags: |
+            type=raw,value=${{ inputs.tag || 'latest' }}
+
+      - name: Login to ACR
+        uses: docker/login-action@v4
+        with:
+          registry: fortiregistry.azurecr.io
+          username: ${{ secrets.AZURE_REGISTRY_USERNAME }}
+          password: ${{ secrets.AZURE_REGISTRY_PASSWORD }}
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: tools/benchmarker/build/package/Dockerfile
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

@@ -6,18 +6,18 @@ WORKDIR /src
 RUN go mod download
 
 COPY internal/internalprotocol /src/internal/internalprotocol
-COPY benchmarker/internal /src/benchmarker/internal
+COPY tools/benchmarker/internal /src/tools/benchmarker/internal
 
-COPY benchmarker/cmd /src/benchmarker/cmd
+COPY tools/benchmarker/cmd /src/tools/benchmarker/cmd
 
-WORKDIR /src/benchmarker/cmd/benchmarker
+WORKDIR /src/tools/benchmarker/cmd/benchmarker
 RUN go build
 
 
 FROM ubuntu:26.04
 
 ENV DEBIAN_FRONTEND=noninteractive
-COPY --from=0 /src/benchmarker/cmd/benchmarker/benchmarker /usr/local/bin
+COPY --from=0 /src/tools/benchmarker/cmd/benchmarker/benchmarker /usr/local/bin
 
 USER nobody
 
