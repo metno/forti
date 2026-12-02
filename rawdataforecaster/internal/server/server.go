@@ -28,7 +28,7 @@ func Run(conf *config.Configuration, port int) error {
 	}
 
 	listenAddress := fmt.Sprintf(":%d", port)
-	lis, err := net.Listen("tcp", listenAddress)
+	lis, err := net.Listen("tcp", fmt.Sprintf(":%d", listenAddress))
 	if err != nil {
 		return err
 	}
@@ -36,8 +36,8 @@ func Run(conf *config.Configuration, port int) error {
 	s := grpc.NewServer(
 		grpc.UnaryInterceptor(grpc_prometheus.UnaryServerInterceptor),
 		grpc.KeepaliveParams(keepalive.ServerParameters{
-			MaxConnectionAge:      time.Minute,
-			MaxConnectionAgeGrace: 20 * time.Second,
+			MaxConnectionAge:      15 * time.Second,
+			MaxConnectionAgeGrace: time.Second,
 		}),
 	)
 	internalprotocol.RegisterForecasterServer(s, server)
@@ -68,6 +68,14 @@ func newForecastServer(conf *config.Configuration) (*forecastServer, error) {
 }
 
 func (s *forecastServer) GetForecast(ctx context.Context, in *internalprotocol.GetForecastRequest) (*internalprotocol.Forecast, error) {
+	// var err error
+	// defer func() {
+	// 	status := "ok"
+	// 	if err != nil {
+	// 		status = err.Error()
+	// 	}
+	// 	log.Printf("lat=%v lon=%v: %s", in.Latitude, in.Longitude, status)
+	// }()
 
 	locationData, err := s.forecast.Get(in.Latitude, in.Longitude)
 	if err != nil {

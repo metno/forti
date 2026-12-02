@@ -36,8 +36,8 @@ func Run(upstream string, port int, topographyFiles []string) error {
 	s := grpc.NewServer(
 		grpc.UnaryInterceptor(grpc_prometheus.UnaryServerInterceptor),
 		grpc.KeepaliveParams(keepalive.ServerParameters{
-			MaxConnectionAge:      time.Minute,
-			MaxConnectionAgeGrace: 20 * time.Second,
+			MaxConnectionAge:      15 * time.Second,
+			MaxConnectionAgeGrace: time.Second,
 		}),
 	)
 	internalprotocol.RegisterForecasterServer(s, server)
@@ -62,7 +62,7 @@ func New(upstream string, topographyFiles []string) (*Server, error) {
 
 	conn, err := grpc.NewClient(
 		upstream,
-		grpc.WithDefaultServiceConfig(`{"loadBalancingConfig":[{"round_robin":{}}]}`),
+		grpc.WithDefaultServiceConfig(internalprotocol.ClientServiceConfig),
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 		grpc.WithUnaryInterceptor(grpc_prometheus.UnaryClientInterceptor),
 	)
@@ -104,6 +104,15 @@ func (s *Server) Close() error {
 }
 
 func (s *Server) GetForecast(ctx context.Context, in *internalprotocol.GetForecastRequest) (*internalprotocol.Forecast, error) {
+	// var err error
+	// defer func() {
+	// 	status := "ok"
+	// 	if err != nil {
+	// 		status = err.Error()
+	// 	}
+	// 	log.Printf("lat=%v lon=%v: %s", in.Latitude, in.Longitude, status)
+	// }()
+
 	forecast, err := s.client.GetForecast(ctx, in)
 	if err != nil {
 		log.Printf("unable to get forecast from rawdataforecaster: %s", err)

@@ -33,7 +33,7 @@ type Server struct {
 func New(upstream string) (*Server, error) {
 	conn, err := grpc.NewClient(
 		upstream,
-		grpc.WithDefaultServiceConfig(`{"loadBalancingConfig":[{"round_robin":{}}]}`),
+		grpc.WithDefaultServiceConfig(internalprotocol.ClientServiceConfig),
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 	)
 	if err != nil {
