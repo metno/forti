@@ -16,13 +16,13 @@ import (
 	"time"
 
 	"github.com/metno/forti/internal/internalprotocol"
+	"github.com/metno/forti/internal/pollingdns"
 	"github.com/metno/forti/jsonfrontend/internal/server/config"
 	"github.com/metno/forti/jsonfrontend/internal/server/encode"
 	"github.com/metno/forti/jsonfrontend/internal/server/metrics"
 	"github.com/metno/forti/jsonfrontend/pkg/jsonformat"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
-	"google.golang.org/grpc/resolver/dns"
 )
 
 type Server struct {
@@ -32,7 +32,8 @@ type Server struct {
 
 func New(upstream string) (*Server, error) {
 	conn, err := grpc.NewClient(
-		upstream,
+		pollingdns.Target(upstream),
+		grpc.WithResolvers(pollingdns.NewBuilder(pollingdns.DefaultInterval)),
 		grpc.WithDefaultServiceConfig(internalprotocol.ClientServiceConfig),
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 	)
@@ -213,8 +214,4 @@ func expires(current time.Time, maxOffset int) time.Time {
 	} else {
 		return current.Add(60 * time.Second)
 	}
-}
-
-func init() {
-	dns.SetMinResolutionInterval(5 * time.Second)
 }

@@ -13,12 +13,12 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/keepalive"
-	"google.golang.org/grpc/resolver/dns"
 
 	"github.com/metno/forti/correctedforecaster/internal/correction"
 	"github.com/metno/forti/correctedforecaster/internal/health"
 	"github.com/metno/forti/correctedforecaster/internal/lookup"
 	"github.com/metno/forti/internal/internalprotocol"
+	"github.com/metno/forti/internal/pollingdns"
 	"github.com/metno/forti/internal/radar"
 )
 
@@ -61,7 +61,8 @@ type Server struct {
 func New(upstream string, topographyFiles []string) (*Server, error) {
 
 	conn, err := grpc.NewClient(
-		upstream,
+		pollingdns.Target(upstream),
+		grpc.WithResolvers(pollingdns.NewBuilder(pollingdns.DefaultInterval)),
 		grpc.WithDefaultServiceConfig(internalprotocol.ClientServiceConfig),
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 		grpc.WithUnaryInterceptor(grpc_prometheus.UnaryClientInterceptor),
@@ -199,8 +200,4 @@ func (s *Server) correctWithRadarStatus(request *internalprotocol.GetForecastReq
 		}
 	}
 	return nil
-}
-
-func init() {
-	dns.SetMinResolutionInterval(5 * time.Second)
 }

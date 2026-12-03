@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/metno/forti/internal/internalprotocol"
+	"github.com/metno/forti/internal/pollingdns"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
@@ -30,7 +31,8 @@ type Fetcher struct {
 
 func NewFetcher(upstream string) (*Fetcher, error) {
 	conn, err := grpc.NewClient(
-		upstream,
+		pollingdns.Target(upstream),
+		grpc.WithResolvers(pollingdns.NewBuilder(pollingdns.DefaultInterval)),
 		grpc.WithDefaultServiceConfig(internalprotocol.ClientServiceConfig),
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 	)

@@ -1,0 +1,110 @@
+package pollingdns
+
+import (
+	"context"
+	"errors"
+	"net/url"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"google.golang.org/grpc/resolver"
+)
+
+type fakeClientConn struct {
+	resolver.ClientConn
+	states chan resolver.State
+}
+
+func (c *fakeClientConn) UpdateState(s resolver.State) error {
+	if len(s.Addresses) == 0 {
+		return errors.New("bad resolver state")
+	}
+	c.states <- s
+	return nil
+}
+
+func (c *fakeClientConn) ReportError(error) {}
+
+func TestKeepsPollingUntilHostAppears(t *testing.T) {
+	var calls atomic.Int32
+	lookup := func(_ context.Context, host string) ([]string, error) {
+		if host != "backend" {
+			t.Errorf("unexpected host %q", host)
+		}
+		switch calls.Add(1) {
+		case 1:
+			return nil, errors.New("no such host")
+		case 2:
+			return nil, nil
+		default:
+			return []string{"10.0.0.2", "10.0.0.1"}, nil
+		}
+	}
+
+	cc := &fakeClientConn{states: make(chan resolver.State, 10)}
+	target := resolver.Target{URL: url.URL{Scheme: Scheme, Path: "/backend:5052"}}
+	r, err := newBuilder(10*time.Millisecond, lookup).Build(target, cc, resolver.BuildOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+
+	select {
+	case s := <-cc.states:
+		if len(s.Addresses) != 2 || s.Addresses[0].Addr != "10.0.0.1:5052" || s.Addresses[1].Addr != "10.0.0.2:5052" {
+			t.Errorf("unexpected addresses: %v", s.Addresses)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for resolver state")
+	}
+
+	// Unchanged results must not be pushed again.
+	select {
+	case s := <-cc.states:
+		t.Errorf("unexpected repeated update: %v", s)
+	case <-time.After(100 * time.Millisecond):
+	}
+}
+
+func TestResolveNowTriggersLookup(t *testing.T) {
+	var mu sync.Mutex
+	calls := 0
+	lookup := func(context.Context, string) ([]string, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		calls++
+		return []string{"10.0.0.1"}, nil
+	}
+
+	cc := &fakeClientConn{states: make(chan resolver.State, 10)}
+	target := resolver.Target{URL: url.URL{Scheme: Scheme, Path: "/backend:5052"}}
+	r, err := newBuilder(time.Hour, lookup).Build(target, cc, resolver.BuildOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+
+	<-cc.states
+	r.ResolveNow(resolver.ResolveNowOptions{})
+
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		mu.Lock()
+		n := calls
+		mu.Unlock()
+		if n >= 2 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("ResolveNow did not trigger a new lookup")
+}
+
+func TestBuildRejectsTargetWithoutPort(t *testing.T) {
+	target := resolver.Target{URL: url.URL{Scheme: Scheme, Path: "/backend"}}
+	if _, err := newBuilder(time.Second, nil).Build(target, &fakeClientConn{}, resolver.BuildOptions{}); err == nil {
+		t.Fatal("expected error")
+	}
+}

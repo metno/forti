@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/metno/forti/internal/internalprotocol"
+	"github.com/metno/forti/internal/pollingdns"
 	"github.com/metno/forti/internal/radar"
 	"github.com/metno/forti/xmlfrontend/internal/server/config"
 	"github.com/metno/forti/xmlfrontend/internal/server/encode"
@@ -28,7 +29,8 @@ type Server struct {
 
 func New(upstream string) (*Server, error) {
 	conn, err := grpc.NewClient(
-		upstream,
+		pollingdns.Target(upstream),
+		grpc.WithResolvers(pollingdns.NewBuilder(pollingdns.DefaultInterval)),
 		grpc.WithDefaultServiceConfig(internalprotocol.ClientServiceConfig),
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 	)
