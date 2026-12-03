@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"time"
 
 	grpc_prometheus "github.com/grpc-ecosystem/go-grpc-prometheus"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/health/grpc_health_v1"
+	"google.golang.org/grpc/keepalive"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/metno/forti/internal/internalprotocol"
@@ -33,6 +35,10 @@ func Run(conf *config.Configuration, port int) error {
 
 	s := grpc.NewServer(
 		grpc.UnaryInterceptor(grpc_prometheus.UnaryServerInterceptor),
+		grpc.KeepaliveParams(keepalive.ServerParameters{
+			MaxConnectionAge:      15 * time.Second,
+			MaxConnectionAgeGrace: time.Second,
+		}),
 	)
 	internalprotocol.RegisterForecasterServer(s, server)
 	grpc_health_v1.RegisterHealthServer(s, health.NewServer())
@@ -62,6 +68,14 @@ func newForecastServer(conf *config.Configuration) (*forecastServer, error) {
 }
 
 func (s *forecastServer) GetForecast(ctx context.Context, in *internalprotocol.GetForecastRequest) (*internalprotocol.Forecast, error) {
+	// var err error
+	// defer func() {
+	// 	status := "ok"
+	// 	if err != nil {
+	// 		status = err.Error()
+	// 	}
+	// 	log.Printf("lat=%v lon=%v: %s", in.Latitude, in.Longitude, status)
+	// }()
 
 	locationData, err := s.forecast.Get(in.Latitude, in.Longitude)
 	if err != nil {

@@ -22,6 +22,7 @@ import (
 	"github.com/metno/forti/jsonfrontend/pkg/jsonformat"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/resolver/dns"
 )
 
 type Server struct {
@@ -30,9 +31,13 @@ type Server struct {
 }
 
 func New(upstream string) (*Server, error) {
-	conn, err := grpc.Dial(upstream, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithBlock())
+	conn, err := grpc.NewClient(
+		upstream,
+		grpc.WithDefaultServiceConfig(internalprotocol.ClientServiceConfig),
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
 	if err != nil {
-		return nil, fmt.Errorf("could not connect to upstream: %w", err)
+		return nil, fmt.Errorf("could not initialize grpc connection: %w", err)
 	}
 
 	return &Server{
@@ -208,4 +213,8 @@ func expires(current time.Time, maxOffset int) time.Time {
 	} else {
 		return current.Add(60 * time.Second)
 	}
+}
+
+func init() {
+	dns.SetMinResolutionInterval(5 * time.Second)
 }

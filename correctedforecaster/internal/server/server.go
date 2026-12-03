@@ -12,6 +12,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/health/grpc_health_v1"
+	"google.golang.org/grpc/keepalive"
+	"google.golang.org/grpc/resolver/dns"
 
 	"github.com/metno/forti/correctedforecaster/internal/correction"
 	"github.com/metno/forti/correctedforecaster/internal/health"
@@ -33,6 +35,10 @@ func Run(upstream string, port int, topographyFiles []string) error {
 
 	s := grpc.NewServer(
 		grpc.UnaryInterceptor(grpc_prometheus.UnaryServerInterceptor),
+		grpc.KeepaliveParams(keepalive.ServerParameters{
+			MaxConnectionAge:      15 * time.Second,
+			MaxConnectionAgeGrace: time.Second,
+		}),
 	)
 	internalprotocol.RegisterForecasterServer(s, server)
 	grpc_health_v1.RegisterHealthServer(s, health.NewServer(server.client))
@@ -53,13 +59,15 @@ type Server struct {
 }
 
 func New(upstream string, topographyFiles []string) (*Server, error) {
-	conn, err := grpc.Dial(upstream,
+
+	conn, err := grpc.NewClient(
+		upstream,
+		grpc.WithDefaultServiceConfig(internalprotocol.ClientServiceConfig),
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithBlock(),
 		grpc.WithUnaryInterceptor(grpc_prometheus.UnaryClientInterceptor),
 	)
 	if err != nil {
-		return nil, fmt.Errorf("could not to upstream: %w", err)
+		return nil, fmt.Errorf("could not initialize grpc connection: %w", err)
 	}
 
 	client := internalprotocol.NewForecasterClient(conn)
@@ -96,6 +104,15 @@ func (s *Server) Close() error {
 }
 
 func (s *Server) GetForecast(ctx context.Context, in *internalprotocol.GetForecastRequest) (*internalprotocol.Forecast, error) {
+	// var err error
+	// defer func() {
+	// 	status := "ok"
+	// 	if err != nil {
+	// 		status = err.Error()
+	// 	}
+	// 	log.Printf("lat=%v lon=%v: %s", in.Latitude, in.Longitude, status)
+	// }()
+
 	forecast, err := s.client.GetForecast(ctx, in)
 	if err != nil {
 		log.Printf("unable to get forecast from rawdataforecaster: %s", err)
@@ -182,4 +199,8 @@ func (s *Server) correctWithRadarStatus(request *internalprotocol.GetForecastReq
 		}
 	}
 	return nil
+}
+
+func init() {
+	dns.SetMinResolutionInterval(5 * time.Second)
 }
