@@ -7,6 +7,7 @@ RUN go mod download
 
 COPY jsonfrontend/pkg/ /src/jsonfrontend/pkg/
 COPY internal/internalprotocol /src/internal/internalprotocol
+COPY internal/pollingdns /src/internal/pollingdns
 
 COPY healthz /src/healthz
 

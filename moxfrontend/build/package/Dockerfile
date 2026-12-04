@@ -6,6 +6,7 @@ WORKDIR /src
 RUN go mod download
 
 COPY internal/internalprotocol /src/internal/internalprotocol
+COPY internal/pollingdns /src/internal/pollingdns
 COPY moxfrontend/internal /src/moxfrontend/internal
 
 RUN go test ./...
