@@ -16,7 +16,7 @@ import (
 )
 
 func main() {
-	upstream := flag.String("upstream", "localhost:5052", "gRPC upstream server address (typically rawdataforecaster)")
+	upstream := flag.String("upstream", "localhost:5052", "gRPC upstream server address (typically rawdataforecaster). Use pollingdns:///host:port to keep re-resolving DNS at a fixed interval while the upstream is not yet resolvable")
 	bucket := flag.String("download-from", "", "Bucket URL to download topography files from (e.g., 'file:///data/topography', 'azblob://...', empty to use -workdir only)")
 	downloadTimeout := flag.Int("download-timeout", 240, "Timeout in seconds for downloading topography files from bucket")
 	workdir := flag.String("workdir", "/data/", "Directory containing topography data files (used if -download-from is empty, or as download destination)")

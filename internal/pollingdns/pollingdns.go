@@ -6,6 +6,11 @@
 // clients slow to notice that a backend has appeared in DNS, for instance
 // when a client starts before its upstream is ready. This resolver instead
 // keeps polling at a constant interval, including while the result is empty.
+//
+// Importing this package registers the resolver globally under the scheme
+// "pollingdns". Opt in by using a target of the form
+// "pollingdns:///host:port". Targets without this scheme, such as plain
+// "host:port" or "dns:///host:port", keep using gRPC's built-in resolvers.
 package pollingdns
 
 import (
@@ -14,6 +19,7 @@ import (
 	"log"
 	"net"
 	"slices"
+	"strings"
 	"time"
 
 	"google.golang.org/grpc/resolver"
@@ -22,8 +28,12 @@ import (
 // Scheme is the resolver scheme handled by the builder returned from NewBuilder.
 const Scheme = "pollingdns"
 
-// DefaultInterval is the polling interval used by the Forti services.
+// DefaultInterval is the polling interval of the globally registered resolver.
 const DefaultInterval = 5 * time.Second
+
+func init() {
+	resolver.Register(NewBuilder(DefaultInterval))
+}
 
 const (
 	lookupTimeout = 5 * time.Second
@@ -34,13 +44,42 @@ const (
 
 type lookupFunc func(ctx context.Context, host string) ([]string, error)
 
-// Target returns the gRPC target to use for the given "host:port" upstream.
-func Target(upstream string) string {
-	return Scheme + ":///" + upstream
+// Validate checks an upstream target for use with grpc.NewClient. Targets
+// that do not use the pollingdns scheme are not this package's concern and
+// are accepted. Targets that do must be exactly "pollingdns:///host:port".
+//
+// grpc.NewClient builds resolvers lazily, so without this check a malformed
+// target only shows up as failing RPCs. Call it at startup to fail fast.
+func Validate(upstream string) error {
+	rest, ok := strings.CutPrefix(upstream, Scheme+":///")
+	if !ok {
+		if strings.HasPrefix(upstream, Scheme+":") {
+			return fmt.Errorf("pollingdns: upstream %q must be of the form %s:///host:port", upstream, Scheme)
+		}
+		return nil
+	}
+	_, _, err := splitUpstream(rest)
+	return err
+}
+
+// splitUpstream validates a plain "host:port" upstream and returns its parts.
+func splitUpstream(upstream string) (host, port string, err error) {
+	if strings.Contains(upstream, "://") {
+		return "", "", fmt.Errorf("pollingdns: upstream %q must not include a scheme such as dns:///; use plain host:port", upstream)
+	}
+	host, port, err = net.SplitHostPort(upstream)
+	if err != nil {
+		return "", "", fmt.Errorf("pollingdns: upstream %q must be of the form host:port: %w", upstream, err)
+	}
+	if host == "" || port == "" {
+		return "", "", fmt.Errorf("pollingdns: upstream %q must have both host and port", upstream)
+	}
+	return host, port, nil
 }
 
 // NewBuilder returns a resolver builder that looks up the target host every
-// interval. Register it per connection with grpc.WithResolvers.
+// interval. It is registered globally with DefaultInterval on import; use this
+// to build one with another interval, for use with grpc.WithResolvers.
 func NewBuilder(interval time.Duration) resolver.Builder {
 	return newBuilder(interval, net.DefaultResolver.LookupHost)
 }
@@ -57,9 +96,9 @@ type builder struct {
 func (b *builder) Scheme() string { return Scheme }
 
 func (b *builder) Build(target resolver.Target, cc resolver.ClientConn, _ resolver.BuildOptions) (resolver.Resolver, error) {
-	host, port, err := net.SplitHostPort(target.Endpoint())
+	host, port, err := splitUpstream(target.Endpoint())
 	if err != nil {
-		return nil, fmt.Errorf("pollingdns: target %q must be of the form host:port: %w", target.Endpoint(), err)
+		return nil, err
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())

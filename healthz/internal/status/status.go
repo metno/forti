@@ -30,9 +30,12 @@ type Fetcher struct {
 }
 
 func NewFetcher(upstream string) (*Fetcher, error) {
+	if err := pollingdns.Validate(upstream); err != nil {
+		return nil, err
+	}
+
 	conn, err := grpc.NewClient(
-		pollingdns.Target(upstream),
-		grpc.WithResolvers(pollingdns.NewBuilder(pollingdns.DefaultInterval)),
+		upstream,
 		grpc.WithDefaultServiceConfig(internalprotocol.ClientServiceConfig),
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 	)

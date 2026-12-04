@@ -25,9 +25,12 @@ type Server struct {
 }
 
 func New(upstream string) (*Server, error) {
+	if err := pollingdns.Validate(upstream); err != nil {
+		return nil, err
+	}
+
 	conn, err := grpc.NewClient(
-		pollingdns.Target(upstream),
-		grpc.WithResolvers(pollingdns.NewBuilder(pollingdns.DefaultInterval)),
+		upstream,
 		grpc.WithDefaultServiceConfig(internalprotocol.ClientServiceConfig),
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 	)

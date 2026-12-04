@@ -23,7 +23,14 @@ import (
 	"github.com/metno/forti/jsonfrontend/pkg/jsonformat"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/resolver/dns"
 )
+
+func init() {
+	// Applies to targets using gRPC's built-in dns resolver; see pollingdns for
+	// an alternative that avoids long backoff while the upstream is unresolvable.
+	dns.SetMinResolutionInterval(5 * time.Second)
+}
 
 type Server struct {
 	conn   *grpc.ClientConn
@@ -31,9 +38,12 @@ type Server struct {
 }
 
 func New(upstream string) (*Server, error) {
+	if err := pollingdns.Validate(upstream); err != nil {
+		return nil, err
+	}
+
 	conn, err := grpc.NewClient(
-		pollingdns.Target(upstream),
-		grpc.WithResolvers(pollingdns.NewBuilder(pollingdns.DefaultInterval)),
+		upstream,
 		grpc.WithDefaultServiceConfig(internalprotocol.ClientServiceConfig),
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 	)

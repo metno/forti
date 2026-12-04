@@ -102,6 +102,51 @@ func TestResolveNowTriggersLookup(t *testing.T) {
 	t.Fatal("ResolveNow did not trigger a new lookup")
 }
 
+func TestRegisteredGlobally(t *testing.T) {
+	if resolver.Get(Scheme) == nil {
+		t.Fatalf("no resolver registered for scheme %q", Scheme)
+	}
+}
+
+func TestValidate(t *testing.T) {
+	for _, upstream := range []string{
+		"pollingdns:///backend:5052",
+		"pollingdns:///10.0.0.1:5052",
+		"pollingdns:///[::1]:5052",
+		// Other schemes and plain targets are left to gRPC's own resolvers.
+		"backend:5052",
+		"dns:///backend:5052",
+		"passthrough:///backend:5052",
+	} {
+		if err := Validate(upstream); err != nil {
+			t.Errorf("Validate(%q) = %v, want nil", upstream, err)
+		}
+	}
+
+	for _, upstream := range []string{
+		"pollingdns:///backend",
+		"pollingdns:///backend:",
+		"pollingdns:///:5052",
+		"pollingdns:///",
+		"pollingdns:///dns:///backend:5052",
+		"pollingdns://8.8.8.8/backend:5052",
+		"pollingdns:backend:5052",
+	} {
+		if err := Validate(upstream); err == nil {
+			t.Errorf("Validate(%q) = nil, want error", upstream)
+		}
+	}
+}
+
+func TestBuildRejectsTargetWithScheme(t *testing.T) {
+	for _, endpoint := range []string{"dns:///backend:5052", "dns://8.8.8.8/backend:5052", "passthrough:///backend:5052"} {
+		target := resolver.Target{URL: url.URL{Scheme: Scheme, Path: "/" + endpoint}}
+		if _, err := newBuilder(time.Second, nil).Build(target, &fakeClientConn{}, resolver.BuildOptions{}); err == nil {
+			t.Errorf("expected error for %q", endpoint)
+		}
+	}
+}
+
 func TestBuildRejectsTargetWithoutPort(t *testing.T) {
 	target := resolver.Target{URL: url.URL{Scheme: Scheme, Path: "/backend"}}
 	if _, err := newBuilder(time.Second, nil).Build(target, &fakeClientConn{}, resolver.BuildOptions{}); err == nil {
