@@ -16,13 +16,21 @@ import (
 	"time"
 
 	"github.com/metno/forti/internal/internalprotocol"
+
 	"github.com/metno/forti/jsonfrontend/internal/server/config"
 	"github.com/metno/forti/jsonfrontend/internal/server/encode"
 	"github.com/metno/forti/jsonfrontend/internal/server/metrics"
 	"github.com/metno/forti/jsonfrontend/pkg/jsonformat"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/resolver/dns"
 )
+
+func init() {
+	// Applies to targets using gRPC's built-in dns resolver; see pollingdns for
+	// an alternative that avoids long backoff while the upstream is unresolvable.
+	dns.SetMinResolutionInterval(5 * time.Second)
+}
 
 type Server struct {
 	conn   *grpc.ClientConn
@@ -30,9 +38,14 @@ type Server struct {
 }
 
 func New(upstream string) (*Server, error) {
-	conn, err := grpc.Dial(upstream, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithBlock())
+
+	conn, err := grpc.NewClient(
+		upstream,
+		grpc.WithDefaultServiceConfig(internalprotocol.ClientServiceConfig),
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
 	if err != nil {
-		return nil, fmt.Errorf("could not connect to upstream: %w", err)
+		return nil, fmt.Errorf("could not initialize grpc connection: %w", err)
 	}
 
 	return &Server{

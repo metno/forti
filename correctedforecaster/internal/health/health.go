@@ -2,6 +2,7 @@ package health
 
 import (
 	"context"
+	"log"
 
 	"github.com/metno/forti/internal/internalprotocol"
 	"google.golang.org/grpc/health/grpc_health_v1"
@@ -33,6 +34,7 @@ func (h *Server) Check(ctx context.Context, request *grpc_health_v1.HealthCheckR
 		Longitude: 10,
 	}
 	if _, err := h.client.GetForecast(ctx, &location); err != nil {
+		log.Printf("health check: upstream GetForecast failed: %s", err)
 		status = grpc_health_v1.HealthCheckResponse_NOT_SERVING
 	}
 

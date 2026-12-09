@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/metno/forti/internal/internalprotocol"
+
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
@@ -29,10 +30,16 @@ type Fetcher struct {
 }
 
 func NewFetcher(upstream string) (*Fetcher, error) {
-	conn, err := grpc.Dial(upstream, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithBlock())
+
+	conn, err := grpc.NewClient(
+		upstream,
+		grpc.WithDefaultServiceConfig(internalprotocol.ClientServiceConfig),
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
 	if err != nil {
-		return nil, fmt.Errorf("could not connect to upstream: %w", err)
+		return nil, fmt.Errorf("could not initialize grpc connection: %w", err)
 	}
+
 	return &Fetcher{
 		conn:   conn,
 		client: internalprotocol.NewForecasterClient(conn),

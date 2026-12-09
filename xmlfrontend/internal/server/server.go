@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/metno/forti/internal/internalprotocol"
+
 	"github.com/metno/forti/internal/radar"
 	"github.com/metno/forti/xmlfrontend/internal/server/config"
 	"github.com/metno/forti/xmlfrontend/internal/server/encode"
@@ -27,9 +28,14 @@ type Server struct {
 }
 
 func New(upstream string) (*Server, error) {
-	conn, err := grpc.Dial(upstream, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithBlock())
+
+	conn, err := grpc.NewClient(
+		upstream,
+		grpc.WithDefaultServiceConfig(internalprotocol.ClientServiceConfig),
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
 	if err != nil {
-		return nil, fmt.Errorf("could not to upstream: %w", err)
+		return nil, fmt.Errorf("could not initialize grpc connection: %w", err)
 	}
 
 	return &Server{
