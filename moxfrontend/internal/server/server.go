@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/metno/forti/internal/internalprotocol"
-	"github.com/metno/forti/internal/pollingdns"
+
 	"github.com/metno/forti/moxfrontend/internal/mox"
 	"github.com/metno/forti/moxfrontend/internal/server/encode"
 	"google.golang.org/grpc"
@@ -25,9 +25,6 @@ type Server struct {
 }
 
 func New(upstream string) (*Server, error) {
-	if err := pollingdns.Validate(upstream); err != nil {
-		return nil, err
-	}
 
 	conn, err := grpc.NewClient(
 		upstream,

@@ -19,7 +19,7 @@ import (
 	"github.com/metno/forti/correctedforecaster/internal/health"
 	"github.com/metno/forti/correctedforecaster/internal/lookup"
 	"github.com/metno/forti/internal/internalprotocol"
-	"github.com/metno/forti/internal/pollingdns"
+
 	"github.com/metno/forti/internal/radar"
 )
 
@@ -60,9 +60,6 @@ type Server struct {
 }
 
 func New(upstream string, topographyFiles []string) (*Server, error) {
-	if err := pollingdns.Validate(upstream); err != nil {
-		return nil, err
-	}
 
 	conn, err := grpc.NewClient(
 		upstream,

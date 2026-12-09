@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/pprof"
 
+	_ "github.com/metno/forti/internal/pollingdns" // registers the pollingdns:/// resolver scheme
 	"github.com/metno/forti/jsonfrontend/internal/server"
 	"github.com/metno/forti/jsonfrontend/internal/server/config"
 	"github.com/metno/forti/jsonfrontend/internal/server/metrics"

@@ -44,25 +44,7 @@ const (
 
 type lookupFunc func(ctx context.Context, host string) ([]string, error)
 
-// Validate checks an upstream target for use with grpc.NewClient. Targets
-// that do not use the pollingdns scheme are not this package's concern and
-// are accepted. Targets that do must be exactly "pollingdns:///host:port".
-//
-// grpc.NewClient builds resolvers lazily, so without this check a malformed
-// target only shows up as failing RPCs. Call it at startup to fail fast.
-func Validate(upstream string) error {
-	rest, ok := strings.CutPrefix(upstream, Scheme+":///")
-	if !ok {
-		if strings.HasPrefix(upstream, Scheme+":") {
-			return fmt.Errorf("pollingdns: upstream %q must be of the form %s:///host:port", upstream, Scheme)
-		}
-		return nil
-	}
-	_, _, err := splitUpstream(rest)
-	return err
-}
-
-// splitUpstream validates a plain "host:port" upstream and returns its parts.
+// splitUpstream validates a plain "host:port" endpoint and returns its parts.
 func splitUpstream(upstream string) (host, port string, err error) {
 	if strings.Contains(upstream, "://") {
 		return "", "", fmt.Errorf("pollingdns: upstream %q must not include a scheme such as dns:///; use plain host:port", upstream)

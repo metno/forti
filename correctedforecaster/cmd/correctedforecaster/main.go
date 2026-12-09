@@ -13,6 +13,7 @@ import (
 
 	"github.com/metno/forti/correctedforecaster/internal/download"
 	"github.com/metno/forti/correctedforecaster/internal/server"
+	_ "github.com/metno/forti/internal/pollingdns" // registers the pollingdns:/// resolver scheme
 )
 
 func main() {

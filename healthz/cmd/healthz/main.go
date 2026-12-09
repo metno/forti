@@ -10,6 +10,7 @@ import (
 	"github.com/metno/forti/healthz/internal/health"
 	"github.com/metno/forti/healthz/internal/health/config"
 	"github.com/metno/forti/healthz/internal/status"
+	_ "github.com/metno/forti/internal/pollingdns" // registers the pollingdns:/// resolver scheme
 )
 
 func main() {

@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 
+	_ "github.com/metno/forti/internal/pollingdns" // registers the pollingdns:/// resolver scheme
 	"github.com/metno/forti/xmlfrontend/internal/server"
 	"github.com/metno/forti/xmlfrontend/internal/server/config"
 )
